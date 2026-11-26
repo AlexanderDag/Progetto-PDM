@@ -1,4 +1,4 @@
-package com.example.vaporfinal.userinterfac
+package com.example.vapor
 
 data class Game(
     val index: Int,

@@ -1,11 +1,11 @@
 
-package com.example.vaporfinal
+package com.example.vapor
 
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import com.example.vaporfinal.ui.theme.VaporTheme
-import com.example.vaporfinal.GameListScreen
+import com.example.vapor.ui.theme.VaporTheme
+import com.example.vapor.GameListScreen
 
 class MainActivity : ComponentActivity() {
 
@@ -13,7 +13,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
 
         setContent {
-            VaporFinalTheme {
+            VaporTheme {
                 GameListScreen()
             }
         }
