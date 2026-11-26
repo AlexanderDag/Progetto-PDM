@@ -19,62 +19,34 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.material.icons.filled.Favorite
-import androidx.compose.material.icons.filled.FavoriteBorder
-import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.viewmodel.compose.viewModel
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun GameListScreen() {
+fun GameListScreen(
+    gameViewModel: GameViewModel = viewModel()
+) {
 
-    var searchText by remember { mutableStateOf("") }
-    var selectedGame by remember { mutableStateOf<Game?>(null) }
-    var selectedTab by remember { mutableIntStateOf(0) }
+    // OSSERVAZIONE DEL DATABASE ATTRAVERSO IL VIEWMODEL
+    val games by gameViewModel.games.collectAsState()
+    val savedGames by gameViewModel.savedGames.collectAsState()
+    val errorMessage by gameViewModel.errorMessage.collectAsState()
+    val isRefreshing by gameViewModel.isRefreshing.collectAsState()
 
-    var games by remember {
-        mutableStateOf<List<Game>>(emptyList())
+    // STATI DELLA SCHERMATA
+    var searchText by remember {
+        mutableStateOf("")
     }
 
-    var isLoading by remember {
-        mutableStateOf(true)
+    var selectedGame by remember {
+        mutableStateOf<GameEntity?>(null)
     }
 
-    var errorMessage by remember {
-        mutableStateOf<String?>(null)
-    }
-    val context = LocalContext.current
-    val store = remember { SavedGamesStore(context) }
-    var savedIndices by remember { mutableStateOf(store.load()) }
-
-    fun toggleSaved(game: Game) {
-        savedIndices = if (game.index in savedIndices) {
-            savedIndices - game.index
-        } else {
-            savedIndices + game.index
-        }
-        store.save(savedIndices)
+    var selectedTab by remember {
+        mutableIntStateOf(0)
     }
 
-    // Recupera i giochi dalla API
-    LaunchedEffect(Unit) {
-
-        try {
-            isLoading = true
-            errorMessage = null
-
-            games = RetrofitClient.api.getGames()
-
-        } catch (e: Exception) {
-
-            errorMessage = e.localizedMessage
-                ?: "Errore durante il recupero dei dati"
-
-        } finally {
-            isLoading = false
-        }
-    }
-
-
+    // FILTRO DI RICERCA
     val filteredGames = games.filter { game ->
 
         game.name.contains(searchText, ignoreCase = true) ||
@@ -87,32 +59,40 @@ fun GameListScreen() {
                     it.contains(searchText, ignoreCase = true)
                 }
     }
-    val savedGames = games.filter { it.index in savedIndices }
 
     val primaryColor = Color(0xFF536DFE)
     val backgroundColor = Color(0xFFF5F6FA)
 
     Scaffold(
+
         containerColor = backgroundColor,
 
+        // TOP BAR
         topBar = {
+
             if (selectedGame != null) {
+
                 TopAppBar(
+
                     title = {
                         Text("Dettaglio gioco")
                     },
+
                     navigationIcon = {
+
                         IconButton(
                             onClick = {
                                 selectedGame = null
                             }
                         ) {
+
                             Icon(
                                 Icons.Default.ArrowBack,
                                 contentDescription = "Indietro"
                             )
                         }
                     },
+
                     colors = TopAppBarDefaults.topAppBarColors(
                         containerColor = backgroundColor
                     )
@@ -120,40 +100,51 @@ fun GameListScreen() {
             }
         },
 
+        // BOTTOM NAVIGATION
         bottomBar = {
+
             NavigationBar(
                 containerColor = Color.White
             ) {
+
                 NavigationBarItem(
+
                     selected = selectedTab == 0,
+
                     onClick = {
                         selectedTab = 0
                         selectedGame = null
                     },
+
                     icon = {
                         Icon(
                             Icons.Default.Search,
                             contentDescription = "Cerca"
                         )
                     },
+
                     label = {
                         Text("Cerca")
                     }
                 )
 
                 NavigationBarItem(
+
                     selected = selectedTab == 1,
+
                     onClick = {
                         selectedTab = 1
                         selectedGame = null
                         searchText = ""
                     },
+
                     icon = {
                         Icon(
                             Icons.Default.Home,
                             contentDescription = "Home"
                         )
                     },
+
                     label = {
                         Text("Home")
                     }
@@ -163,13 +154,67 @@ fun GameListScreen() {
 
     ) { innerPadding ->
 
-        if (selectedGame == null) {
+        // DETTAGLIO GIOCO
+        if (selectedGame != null) {
+
+            val currentGame = selectedGame!!
+
+            GameDetailScreen(
+
+                game = currentGame.toGame(),
+
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding),
+
+                isSaved = savedGames.any {
+                    it.index == currentGame.index
+                },
+
+                onSaveClick = {
+                    gameViewModel.toggleSaved(currentGame)
+                }
+            )
+
+        }
+
+        // HOME: GIOCHI SALVATI
+        else if (selectedTab == 1) {
+
+            SavedGamesScreen(
+
+                games = savedGames,
+
+                onGameClick = { game ->
+                    selectedGame = game
+                },
+
+                onDelete = { index ->
+
+                    val game = savedGames.find {
+                        it.index == index
+                    }
+
+                    if (game != null) {
+                        gameViewModel.toggleSaved(game)
+                    }
+                },
+
+                modifier = Modifier.padding(innerPadding)
+            )
+
+        }
+
+        // CERCA
+        else {
 
             Column(
+
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(innerPadding)
                     .padding(horizontal = 20.dp)
+
             ) {
 
                 Spacer(Modifier.height(20.dp))
@@ -190,15 +235,21 @@ fun GameListScreen() {
 
                 Spacer(Modifier.height(24.dp))
 
+                // BARRA DI RICERCA
                 OutlinedTextField(
+
                     value = searchText,
+
                     onValueChange = {
                         searchText = it
                     },
+
                     modifier = Modifier.fillMaxWidth(),
+
                     placeholder = {
                         Text("Cerca un gioco...")
                     },
+
                     leadingIcon = {
                         Icon(
                             Icons.Default.Search,
@@ -206,13 +257,17 @@ fun GameListScreen() {
                             tint = primaryColor
                         )
                     },
+
                     trailingIcon = {
+
                         if (searchText.isNotEmpty()) {
+
                             IconButton(
                                 onClick = {
                                     searchText = ""
                                 }
                             ) {
+
                                 Icon(
                                     Icons.Default.Close,
                                     contentDescription = "Cancella"
@@ -220,23 +275,36 @@ fun GameListScreen() {
                             }
                         }
                     },
+
                     singleLine = true,
+
                     shape = RoundedCornerShape(16.dp),
+
                     colors = OutlinedTextFieldDefaults.colors(
+
                         focusedBorderColor = primaryColor,
+
                         unfocusedBorderColor = Color.Transparent,
+
                         focusedContainerColor = Color.White,
+
                         unfocusedContainerColor = Color.White
                     )
                 )
 
                 Spacer(Modifier.height(24.dp))
 
+                // TITOLO LISTA
                 Row(
+
                     modifier = Modifier.fillMaxWidth(),
+
                     horizontalArrangement = Arrangement.SpaceBetween,
+
                     verticalAlignment = Alignment.CenterVertically
+
                 ) {
+
                     Text(
                         text = "I tuoi giochi",
                         fontSize = 20.sp,
@@ -253,8 +321,11 @@ fun GameListScreen() {
 
                 Spacer(Modifier.height(12.dp))
 
+                // CONTENUTO
                 when {
-                    isLoading -> {
+
+                    isRefreshing && games.isEmpty() -> {
+
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -267,7 +338,8 @@ fun GameListScreen() {
                         }
                     }
 
-                    errorMessage != null -> {
+                    errorMessage != null && games.isEmpty() -> {
+
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -275,6 +347,7 @@ fun GameListScreen() {
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.Center
                         ) {
+
                             Text(
                                 text = "Impossibile caricare i giochi",
                                 color = Color.Red,
@@ -291,23 +364,23 @@ fun GameListScreen() {
 
                             Button(
                                 onClick = {
-                                    // Il caricamento verrà ripetuto
-                                    games = emptyList()
-                                    errorMessage = null
+                                    gameViewModel.refreshGames()
                                 }
                             ) {
-                                Text("Riprova riaprendo la schermata")
+                                Text("Riprova")
                             }
                         }
                     }
 
                     filteredGames.isEmpty() -> {
+
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .weight(1f),
                             contentAlignment = Alignment.Center
                         ) {
+
                             Text(
                                 text = "Nessun gioco trovato",
                                 color = Color.Gray,
@@ -317,18 +390,26 @@ fun GameListScreen() {
                     }
 
                     else -> {
+
                         LazyColumn(
+
                             modifier = Modifier.weight(1f),
+
                             verticalArrangement = Arrangement.spacedBy(12.dp),
+
                             contentPadding = PaddingValues(bottom = 20.dp)
+
                         ) {
+
                             items(
                                 items = filteredGames,
                                 key = { it.index }
                             ) { game ->
 
                                 GameCard(
-                                    game = game,
+
+                                    game = game.toGame(),
+
                                     onClick = {
                                         selectedGame = game
                                     }
@@ -338,15 +419,6 @@ fun GameListScreen() {
                     }
                 }
             }
-
-        } else {
-
-            GameDetailScreen(
-                game = selectedGame!!,
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(innerPadding)
-            )
         }
     }
 }

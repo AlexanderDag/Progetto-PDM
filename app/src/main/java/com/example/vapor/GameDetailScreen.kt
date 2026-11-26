@@ -1,3 +1,4 @@
+
 package com.example.vapor
 
 import androidx.compose.foundation.layout.*
@@ -14,7 +15,9 @@ import androidx.compose.ui.platform.LocalUriHandler
 @Composable
 fun GameDetailScreen(
     game: Game,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onSaveClick: () -> Unit,
+    isSaved: Boolean
 ) {
 
     val uriHandler = LocalUriHandler.current
@@ -35,6 +38,27 @@ fun GameDetailScreen(
             fontWeight = FontWeight.Bold,
             color = Color(0xFF20243A)
         )
+
+        // PULSANTE SALVA / RIMUOVI
+        Button(
+            onClick = onSaveClick,
+            modifier = Modifier.fillMaxWidth(),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = if (isSaved)
+                    Color(0xFFE53935)
+                else
+                    primaryColor
+            ),
+            shape = RoundedCornerShape(14.dp)
+        ) {
+
+            Text(
+                text = if (isSaved)
+                    "♥ Rimuovi dai salvati"
+                else
+                    "♡ Salva gioco"
+            )
+        }
 
         // PIATTAFORME
         Card(
@@ -92,7 +116,7 @@ fun GameDetailScreen(
             }
         }
 
-        // HOW LONG TO BEAT
+        // DURATA DI GIOCO
         Card(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(16.dp),
@@ -125,7 +149,7 @@ fun GameDetailScreen(
             }
         }
 
-        // RECENSIONE IGN
+        // RECENSIONE
         Card(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(16.dp),
